@@ -52,6 +52,24 @@ def test_recursive_glob_finds_nested_shards(tmp_path: Path):
     assert list(ds.iter_text()) == ["nested-hit"]
 
 
+def test_resume_matches_uninterrupted(tmp_path: Path):
+    _write(tmp_path / "a.parquet", ["a0", "a1", "a2"])
+    _write(tmp_path / "b.parquet", ["b0", "b1", "b2"])
+    ds = ParquetStreamingTextDataset.C(
+        id="test.parquet.resume", path=tmp_path
+    ).instance()
+    full = list(ds.iter_text())
+
+    for cut in (1, 2, 3, 4):
+        it = ds.text_iterator()
+        head = [next(it) for _ in range(cut)]
+        state = it.state_dict()
+
+        it2 = ds.text_iterator()
+        it2.load_state_dict(state)
+        assert head + list(it2) == full, f"cut={cut}"
+
+
 def test_batch_size_meta_does_not_change_identity(tmp_path: Path):
     a = ParquetStreamingTextDataset.C(id="same.id", path=tmp_path, batch_size=1000)
     b = ParquetStreamingTextDataset.C(id="same.id", path=tmp_path, batch_size=8000)
