@@ -54,20 +54,22 @@ Resolve-on-the-frontend flow
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 All resolution/downloading happens during experiment setup, on a frontend node
-with network; the offline node only reads. For each task,
+with network; the offline node only reads. Every task is made **self-contained**
+— resolved to a concrete local directory recorded in ``resolution.json`` — so
+the node needs nothing but the resource folder. For each task,
 ``MTEBBenchmarkDownloader._download`` (frontend):
 
 1. If the dataset is in the local ``DATAMAESTRO_HF_DATASETS_CACHE`` mirror
    (``<root>/<repo_id>/``; see the "HF Hub mirroring" section of the datamaestro
-   download docs), record that directory.
-2. Otherwise call ``task.load_data()`` to ensure it is present in the **shared
-   HF cache** — fetching every config a task needs (e.g. ``corpus`` /
-   ``queries`` / qrels for a retrieval task such as ArguAna, which the retrieval
-   loader inspects via ``get_dataset_config_names`` against the *hub* cache —
-   not just the default config) — and record "load by repo id".
+   download docs), record that (absolute) directory.
+2. Otherwise ``snapshot_download`` the repo (pinned revision — the whole repo,
+   so a retrieval task such as ArguAna gets its ``corpus`` / ``queries`` / qrels,
+   which the loader inspects via ``get_dataset_config_names``, not just the
+   default config) **into the resource folder**, and record the path *relative*
+   to it (so it survives the transient→final move datamaestro performs).
 
-The per-task decision (mirror directory, or ``None`` for HF cache) is written
-to ``resolution.json`` in the resource folder.
+The per-task directory is written to ``resolution.json`` in the resource folder,
+alongside the downloaded snapshots.
 
 Replay-on-the-node
 ~~~~~~~~~~~~~~~~~~~
@@ -75,18 +77,21 @@ Replay-on-the-node
 The evaluation reads ``resolution.json`` from ``benchmark_cache.path`` (an
 absolute, shared-filesystem path carried by the ``Param`` dependency — no env
 vars involved) and replays it with
-:func:`~datamaestro_text.download.mteb.apply_resolution`: mirrored tasks are
-pointed at their local directory; the rest load by repo id from the shared HF
-cache, with ``HF_DATASETS_OFFLINE`` / ``HF_HUB_OFFLINE`` set. No re-resolution,
-no network, and the node needs neither ``DATAMAESTRO_HF_DATASETS_CACHE`` nor a
-hub lookup.
+:func:`~datamaestro_text.download.mteb.apply_resolution`: **every** task's
+dataset path is rewritten to its local directory (a mirror, or
+``<resource>/<repo_id>``; relative entries are joined to ``benchmark_cache.path``),
+so mteb loads from disk with ``HF_DATASETS_OFFLINE`` / ``HF_HUB_OFFLINE`` set.
+No re-resolution, no network, no HF cache, no ``HF_HOME`` and no
+``DATAMAESTRO_HF_DATASETS_CACHE`` on the node. Arrow is rebuilt from the local
+snapshots into a task-local writable cache. If ``resolution.json`` is missing
+the eval fails fast, telling you to (re-)run prepare.
 
 Requirements
 ~~~~~~~~~~~~~
 
-* The datamaestro **data dir** and the **HF cache** (``HF_HOME``) and the mirror
-  filesystem are all **shared** between frontend and compute node — the
-  frontend writes, the node reads.
+* The datamaestro **data dir is on a filesystem shared** between frontend and
+  compute node (so the resource folder — snapshots + ``resolution.json`` — is
+  readable on the node). This is the only sharing requirement.
 * The frontend prepare runs **where there is network**. Because datamaestro
   datasets are ``Prepare`` configurations, this happens in the driver during
   ``run-experiment`` (or ``--run-mode prepare``).

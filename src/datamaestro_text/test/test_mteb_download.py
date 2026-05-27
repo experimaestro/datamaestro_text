@@ -52,23 +52,24 @@ def test_no_redirect_when_env_unset(monkeypatch):
     assert task.metadata.dataset["path"] == "mteb/sts12-sts"
 
 
-def test_apply_resolution_mirror_entry_rewrites_path():
-    # A recorded mirror path is replayed onto the task (revision nulled).
+def test_apply_resolution_absolute_mirror_path_used_as_is():
+    # An absolute entry (a mirror directory) is used verbatim; base ignored.
     task = _task("mteb/arguana", name="ArguAna")
-    apply_resolution(task, {"ArguAna": "/mirror/mteb/arguana"})
+    apply_resolution(task, {"ArguAna": "/mirror/mteb/arguana"}, base="/resource")
     assert task.metadata.dataset["path"] == "/mirror/mteb/arguana"
     assert task.metadata.dataset["revision"] is None
 
 
-def test_apply_resolution_hf_cache_entry_left_untouched():
-    # ``None`` means "load by repo id from the HF cache" → task unchanged.
-    task = _task("mteb/sts12-sts", name="STS12")
-    apply_resolution(task, {"STS12": None})
-    assert task.metadata.dataset["path"] == "mteb/sts12-sts"
-    assert task.metadata.dataset["revision"] == "abc123"
+def test_apply_resolution_relative_path_joined_to_base():
+    # A relative entry (a snapshot in the resource folder) resolves against base.
+    task = _task("mteb/arguana", name="ArguAna")
+    apply_resolution(task, {"ArguAna": "mteb/arguana"}, base="/resource/cache/data")
+    assert task.metadata.dataset["path"] == "/resource/cache/data/mteb/arguana"
+    assert task.metadata.dataset["revision"] is None
 
 
 def test_apply_resolution_missing_entry_left_untouched():
     task = _task("mteb/arguana", name="ArguAna")
-    apply_resolution(task, {})  # e.g. resolution.json absent / task skipped
+    apply_resolution(task, {}, base="/resource")  # task absent from resolution
     assert task.metadata.dataset["path"] == "mteb/arguana"
+    assert task.metadata.dataset["revision"] == "abc123"

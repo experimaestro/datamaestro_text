@@ -7,48 +7,45 @@ we cannot intercept. To run an MTEB evaluation on an **offline** compute node
 and *all resolution/downloading must happen earlier, on a frontend node that
 has network*.
 
-This module implements that split:
+This module makes each task **self-contained**: the frontend records, in
+``resolution.json``, a concrete local directory for every dataset, so the
+offline node needs nothing but the resource folder — no HF cache, no
+``HF_HOME``, no ``DATAMAESTRO_HF_DATASETS_CACHE``, no env vars at all.
 
 * On the **frontend**, during experiment setup, :class:`MTEBBenchmarkDownloader`
-  resolves each task's dataset and records the decision in
-  ``resolution.json`` (next to the resource):
+  resolves each task's dataset:
 
-  1. If the dataset is in the local ``DATAMAESTRO_HF_DATASETS_CACHE`` mirror
-     (layout ``<root>/<repo_id>/``, looked up via :func:`redirect_to_mirror`),
-     record that directory.
-  2. Otherwise ``snapshot_download`` the dataset repo (at its pinned revision)
-     into the shared HF cache — a no-op when already cached — and record "load
-     by repo id". A snapshot is enough: the offline node's
-     ``get_dataset_config_names`` + load read the repo from the hub cache, so we
-     avoid loading corpora / building arrow on the frontend.
+  1. If it is in the local ``DATAMAESTRO_HF_DATASETS_CACHE`` mirror (layout
+     ``<root>/<repo_id>/``, via :func:`redirect_to_mirror`), record that
+     (absolute) directory.
+  2. Otherwise ``snapshot_download`` the repo (pinned revision) **into the
+     resource folder** and record the path *relative* to it (so it survives the
+     transient→final move datamaestro performs). A snapshot is enough — the
+     node's ``get_dataset_config_names`` + load read the repo straight from this
+     directory.
 
 * On the **node**, the evaluation reads ``resolution.json`` and replays it with
-  :func:`apply_resolution` (no re-resolution, so the node needs neither network
-  nor ``DATAMAESTRO_HF_DATASETS_CACHE``): mirror datasets are pointed at their
-  local directory; the rest load by repo id from the shared HF cache, offline.
+  :func:`apply_resolution`: every task's dataset path is rewritten to its local
+  directory (mirror, or ``<resource>/<repo_id>``), so mteb loads from disk,
+  offline. No re-resolution, no network, no cache lookup.
 
 Where ``resolution.json`` lives / how it reaches the node:
 
-  ``_download`` writes it into the resource folder — the dataset's ``path``
-  (e.g. ``<datamaestro-data>/text/org/mteb/<benchmark>/cache/data/``). It
-  reaches the node through the ``benchmark_cache: Param[MTEBBenchmarkCache]``
+  ``_download`` writes it (and the snapshots) into the resource folder — the
+  dataset's ``path`` (e.g. ``<datamaestro-data>/text/org/mteb/<bench>/cache/data``).
+  It reaches the node through the ``benchmark_cache: Param[MTEBBenchmarkCache]``
   dependency, **not** via env vars: ``MTEBBenchmarkCache.path`` is that absolute
-  shared-filesystem path (recorded in the task's ``params.json``), so the eval
-  reads ``benchmark_cache.path / "resolution.json"`` straight off the shared
-  filesystem. experimaestro's dependency ordering guarantees the prepare ran
-  (and wrote the file) before the task executes.
+  shared-filesystem path (recorded in the task's ``params.json``), and relative
+  entries in ``resolution.json`` are resolved against it. experimaestro's
+  dependency ordering guarantees the prepare ran before the task executes.
 
 Requirements (the load-bearing assumptions):
 
 * The datamaestro **data dir is on a filesystem shared** between the frontend
-  and the compute node (so the resource folder + ``resolution.json`` are
-  readable on the node) — the usual condition for consuming any datamaestro
-  dataset on a node.
-* The frontend and the node **share the HF cache** — i.e. ``HF_HOME`` resolves
-  to the same shared filesystem path in both — and likewise the mirror
-  filesystem. The frontend writes; the node only reads.
+  and the compute node (so the resource folder — snapshots + ``resolution.json``
+  — is readable on the node). This is the only sharing requirement.
 * The frontend prepare runs **where there is network** (it downloads anything
-  not already mirrored/cached). With datamaestro datasets being ``Prepare``
+  not already mirrored). With datamaestro datasets being ``Prepare``
   configurations, this happens in the driver during ``run-experiment`` /
   ``--run-mode prepare``.
 
@@ -68,8 +65,9 @@ from datamaestro.download import FolderResource
 logger = logging.getLogger(__name__)
 
 RESOLUTION_FILENAME = "resolution.json"
-"""Name of the per-benchmark file recording each task's frontend resolution
-(task name → local mirror directory, or ``None`` to load by repo id)."""
+"""Name of the per-benchmark file recording each task's resolved dataset
+directory (absolute for a mirror, or relative to the resource folder for a
+snapshot downloaded there)."""
 
 
 def redirect_to_mirror(task) -> bool:
@@ -84,9 +82,9 @@ def redirect_to_mirror(task) -> bool:
 
     Returns ``True`` if the task was redirected to a mirror, ``False`` if no
     resolver served it (the repo id is left untouched). Mutates ``task`` in
-    place. Used on the frontend by :class:`MTEBBenchmarkDownloader`; the
-    offline node replays the recorded decision via :func:`apply_resolution`
-    rather than calling this again.
+    place. Used on the frontend by :class:`MTEBBenchmarkDownloader`; the offline
+    node replays the recorded decision via :func:`apply_resolution` rather than
+    calling this again.
     """
     from datamaestro.helpers import get_helpers
 
@@ -108,9 +106,6 @@ def redirect_to_mirror(task) -> bool:
             continue
         if mirror is not None:
             ds["path"] = str(mirror)
-            # A revision is meaningless once we load from a local directory —
-            # but mteb reads ``dataset["revision"]`` unconditionally, so keep
-            # the key and null it rather than deleting it.
             if "revision" in ds:
                 ds["revision"] = None
             logger.info(
@@ -124,18 +119,22 @@ def redirect_to_mirror(task) -> bool:
     return False
 
 
-def apply_resolution(task, resolution: dict) -> None:
+def apply_resolution(task, resolution: dict, base=None) -> None:
     """Replay a frontend-recorded resolution onto a freshly-loaded task.
 
-    ``resolution`` maps task name → local mirror directory (or ``None`` to load
-    by repo id from the shared HF cache). For a mirror entry we rewrite the
-    task's dataset path to that directory (and null the now-meaningless
-    revision) so mteb reads it locally and offline; non-mirror tasks are left
-    untouched. This needs no network and no ``hf_resolver`` lookup on the node.
+    ``resolution`` maps task name → its dataset directory. Entries are absolute
+    (a mirror directory) or relative to the resource folder (a snapshot
+    downloaded there) — relative ones are resolved against ``base`` (the
+    ``MTEBBenchmarkCache.path``). We rewrite the task's dataset path to that
+    local directory (and null the now-meaningless revision) so mteb reads it
+    from disk, offline. Needs no network, no cache lookup, no ``hf_resolver``.
     """
-    path = resolution.get(task.metadata.name)
-    if not path:
+    entry = resolution.get(task.metadata.name)
+    if not entry:
         return
+    path = Path(entry)
+    if not path.is_absolute() and base is not None:
+        path = Path(base) / path
     ds = getattr(task.metadata, "dataset", None)
     if isinstance(ds, dict):
         ds["path"] = str(path)
@@ -146,17 +145,16 @@ def apply_resolution(task, resolution: dict) -> None:
 class MTEBBenchmarkDownloader(FolderResource):
     """Resolve the HF datasets backing a list of MTEB task names (frontend).
 
-    Runs during experiment setup on a frontend node with network. For each
-    task it either finds the dataset in the ``DATAMAESTRO_HF_DATASETS_CACHE``
-    mirror or ensures its repo is in the shared HF cache via ``snapshot_download``
-    at the task's pinned revision (the whole repo, so a retrieval task such as
-    ArguAna gets its ``corpus`` / ``queries`` / qrels, not just the default
-    config). The per-task decision is written to ``resolution.json`` so the
-    offline evaluation can replay it (see module docstring and
-    :func:`apply_resolution`).
+    Runs during experiment setup on a frontend node with network. For each task
+    it either finds the dataset in the ``DATAMAESTRO_HF_DATASETS_CACHE`` mirror
+    or ``snapshot_download``\\ s the repo (at its pinned revision — the whole
+    repo, so a retrieval task such as ArguAna gets its ``corpus`` / ``queries``
+    / qrels, not just the default config) **into the resource folder**. The
+    resolved directory for each task is written to ``resolution.json`` so the
+    offline evaluation replays it (see module docstring / :func:`apply_resolution`).
 
-    The resource folder itself holds only ``resolution.json``; the actual data
-    lives in the mirror or the shared HF cache.
+    The resource folder therefore holds the snapshots plus ``resolution.json``;
+    the offline node needs nothing else.
 
     Concrete dataset definitions typically compute the name list from a
     benchmark identifier at module-load time, e.g.::
@@ -195,20 +193,16 @@ class MTEBBenchmarkDownloader(FolderResource):
 
         destination.mkdir(parents=True, exist_ok=True)
 
-        # Frontend resolution: for each task, prefer the local mirror, else make
-        # sure the dataset's repo is present in the shared HF cache. We use a
-        # lightweight snapshot_download (a no-op when already cached) rather than
-        # task.load_data() — fetching the raw repo at its pinned revision is all
-        # the offline node needs (its get_dataset_config_names + load read it
-        # from the hub cache); we avoid loading corpora / building arrow here.
-        # Record the per-task decision; the offline node replays it
-        # (apply_resolution) without re-resolving or touching the network.
-        resolution: dict[str, str | None] = {}
+        # Frontend resolution → make every task self-contained under this
+        # folder, recording its local directory in resolution.json. Mirror hits
+        # are recorded as their absolute path; everything else is snapshotted
+        # into the folder and recorded *relative* to it (so the path survives
+        # the transient→final move datamaestro performs on the resource).
+        resolution: dict[str, str] = {}
         logger.info(
-            "Resolving %d MTEB task datasets (recording into %s/%s)",
+            "Resolving %d MTEB task datasets into %s",
             len(self.task_names),
             destination,
-            RESOLUTION_FILENAME,
         )
         for name in self.task_names:
             try:
@@ -217,32 +211,31 @@ class MTEBBenchmarkDownloader(FolderResource):
                 logger.exception("Cannot resolve mteb task %r; skipping", name)
                 continue
             if redirect_to_mirror(task):
-                # In the DATAMAESTRO_HF_DATASETS_CACHE mirror — record its path.
-                resolution[name] = task.metadata.dataset["path"]
-            else:
-                # Not mirrored — ensure the repo is in the (shared) HF cache so
-                # the offline node can load it by repo id.
-                ds = task.metadata.dataset
-                repo_id = ds.get("path") if isinstance(ds, dict) else None
-                revision = ds.get("revision") if isinstance(ds, dict) else None
-                if not repo_id:
-                    logger.warning("task %s has no dataset path; skipping", name)
-                    continue
-                logger.info("Ensuring %s (%s) is in the HF cache", name, repo_id)
-                try:
-                    snapshot_download(
-                        repo_id=repo_id, repo_type="dataset", revision=revision
-                    )
-                    resolution[name] = None
-                except Exception:  # noqa: BLE001
-                    logger.exception("Failed to fetch %s; continuing", name)
+                resolution[name] = task.metadata.dataset["path"]  # absolute
+                continue
+            ds = task.metadata.dataset
+            repo_id = ds.get("path") if isinstance(ds, dict) else None
+            revision = ds.get("revision") if isinstance(ds, dict) else None
+            if not repo_id:
+                logger.warning("task %s has no dataset path; skipping", name)
+                continue
+            target = destination / repo_id
+            logger.info("Downloading %s (%s) into %s", name, repo_id, target)
+            try:
+                snapshot_download(
+                    repo_id=repo_id,
+                    repo_type="dataset",
+                    revision=revision,
+                    local_dir=str(target),
+                )
+                resolution[name] = repo_id  # relative to the resource folder
+            except Exception:  # noqa: BLE001
+                logger.exception("Failed to fetch %s; continuing", name)
 
-        (destination / RESOLUTION_FILENAME).write_text(
-            json.dumps(resolution, indent=2)
-        )
+        (destination / RESOLUTION_FILENAME).write_text(json.dumps(resolution, indent=2))
         logger.info(
-            "Wrote %s (%d mirror, %d HF-cache)",
+            "Wrote %s for %d/%d tasks",
             destination / RESOLUTION_FILENAME,
-            sum(1 for v in resolution.values() if v),
-            sum(1 for v in resolution.values() if not v),
+            len(resolution),
+            len(self.task_names),
         )
