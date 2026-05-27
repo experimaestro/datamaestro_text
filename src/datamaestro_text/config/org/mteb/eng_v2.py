@@ -1,10 +1,42 @@
 """Pre-populated HF datasets cache for the ``MTEB(eng, v2)`` benchmark.
 
 The task list is **hard-coded** (rather than computed from
-``mteb.get_benchmark(...)``) so it is explicit and self-documenting: editing it
-is a deliberate change that updates the cache identifier. Superseded tasks are
-already resolved to their current variant (e.g. ``ClimateFEVERHardNegatives``
-→ ``ClimateFEVERHardNegatives.v2``). The full cache can be tens of GB on disk.
+``mteb.get_benchmark(...)``) so it is explicit and self-documenting. Superseded
+tasks are already resolved to their current variant (e.g.
+``ClimateFEVERHardNegatives`` → ``ClimateFEVERHardNegatives.v2``).
+:func:`~datamaestro_text.download.mteb.warn_if_outdated` (called from
+:meth:`Cache.config`) warns if mteb drifts from this list. The full cache can be
+tens of GB on disk.
+
+Updating the task list — use a *variant*, don't edit ``_TASK_NAMES`` in place
+------------------------------------------------------------------------------
+Editing the list in place silently changes this single cache's identifier,
+orphaning any cache/results already prepared (and re-downloading tens of GB).
+Instead, version the task set with a datamaestro variant axis so old and new
+sets stay disjoint and individually addressable, and existing references keep
+resolving to the current default. Sketch::
+
+    from datamaestro.variants import AxesVariants, Axis
+
+    _TASK_LISTS = {
+        "2025-05": [ ... 41 task names ... ],
+        "2025-09": [ ... updated list ... ],
+    }
+
+    @dataset(..., variants=AxesVariants(
+        version=Axis(list(_TASK_LISTS), default="2025-05")))
+    class Cache(Dataset):
+        ...  # config() reads the selected ``version`` -> _TASK_LISTS[version]
+
+Then prepare a specific version with the bracketed selector::
+
+    datamaestro prepare 'org.mteb.eng_v2.cache[version=2025-09]'
+
+The fully-defaulted variant collapses to the bare ``org.mteb.eng_v2.cache`` id,
+so ``prepare_dataset("org.mteb.eng_v2.cache")`` (e.g. in ``experiments/distill``)
+keeps working. See the datamaestro "Dataset Variants" docs (``AxesVariants`` /
+``Axis``). (Not wired yet — there is only one version today; add the axis when a
+second version is needed.)
 """
 
 from datamaestro.definitions import Dataset, dataset, datatags, datatasks
@@ -14,6 +46,8 @@ from datamaestro_text.download.mteb import MTEBBenchmarkDownloader, warn_if_outd
 
 
 # MTEB(eng, v2) — 41 tasks, superseded tasks resolved to their ``.v2`` variant.
+# To change this set, add a variant rather than editing in place (see module
+# docstring) so existing prepared caches/results stay addressable.
 _TASK_NAMES = [
     "ArguAna",
     "ArXivHierarchicalClusteringP2P",

@@ -10,7 +10,10 @@ from datamaestro_text.data.text import MTEBBenchmarkCache
 from datamaestro_text.download.mteb import MTEBBenchmarkDownloader, warn_if_outdated
 
 
-# Hard-coded task list (BuiltBench(eng), 4 tasks — none superseded).
+# Hard-coded task list (BuiltBench(eng), 4 tasks — none superseded). To change
+# this set, add a datamaestro variant rather than editing in place (so existing
+# prepared caches/results stay addressable) — see eng_v2.py's docstring for the
+# pattern. config()'s warn_if_outdated flags drift from the live mteb benchmark.
 _TASK_NAMES = [
     "BuiltBenchClusteringP2P",
     "BuiltBenchClusteringS2S",
