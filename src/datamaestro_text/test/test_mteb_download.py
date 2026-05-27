@@ -121,6 +121,24 @@ def test_with_retries_gives_up_after_last_attempt():
         _with_retries(op, what="x", retries=2, base_delay=0.0, sleep=lambda _s: None)
 
 
+def test_warn_if_outdated(caplog):
+    import logging
+
+    pytest.importorskip("mteb")
+    from datamaestro_text.download.mteb import benchmark_task_names, warn_if_outdated
+
+    current = benchmark_task_names("MTEB(eng, v2)")
+    # The current (resolved) list is up to date → no warning.
+    with caplog.at_level(logging.WARNING, logger="datamaestro_text.download.mteb"):
+        warn_if_outdated(current, "MTEB(eng, v2)")
+    assert "out of date" not in caplog.text
+    # A drifted list (a task missing) → warning.
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="datamaestro_text.download.mteb"):
+        warn_if_outdated(current[:-1], "MTEB(eng, v2)")
+    assert "out of date" in caplog.text
+
+
 def test_with_retries_retries_local_entry_not_found():
     # snapshot_download collapses a per-file 429 into LocalEntryNotFoundError;
     # it must be treated as transient.

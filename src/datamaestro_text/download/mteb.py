@@ -153,6 +153,60 @@ directory (absolute for a mirror, or relative to the resource folder for a
 snapshot downloaded there)."""
 
 
+def benchmark_task_names(benchmark_name: str) -> list[str]:
+    """Task names of an mteb benchmark, with superseded tasks resolved forward.
+
+    mteb marks some tasks as superseded by a newer version
+    (``task.metadata.superseded_by`` — e.g. ``ClimateFEVERHardNegatives`` →
+    ``ClimateFEVERHardNegatives.v2``); we follow that pointer (chained) so the
+    result names the current variants. Used by :func:`warn_if_outdated` to check
+    a hard-coded cache task list against the live benchmark.
+    """
+    import mteb
+
+    resolved: list[str] = []
+    for task in mteb.get_benchmark(benchmark_name).tasks:
+        name = task.metadata.name
+        nxt = getattr(task.metadata, "superseded_by", None)
+        seen: set[str] = set()
+        while nxt and nxt not in seen and nxt != name:
+            seen.add(name)
+            name = nxt
+            try:
+                nxt = getattr(mteb.get_task(name).metadata, "superseded_by", None)
+            except Exception:  # noqa: BLE001
+                nxt = None
+        resolved.append(name)
+    return resolved
+
+
+def warn_if_outdated(task_names: Iterable[str], benchmark_name: str) -> None:
+    """Warn (at WARNING level) if a hard-coded task list has drifted from mteb.
+
+    The cache task lists are hard-coded so the identifier is under explicit
+    control; this only *flags* when mteb has since added/removed tasks or
+    introduced a new supersession, so the list can be updated deliberately (its
+    identifier will change accordingly). Best-effort: any error checking against
+    mteb is logged at DEBUG and ignored.
+    """
+    try:
+        current = set(benchmark_task_names(benchmark_name))
+    except Exception:  # noqa: BLE001
+        logger.debug(
+            "could not check %r task-list freshness", benchmark_name, exc_info=True
+        )
+        return
+    pinned = set(task_names)
+    if current != pinned:
+        logger.warning(
+            "Hard-coded %r task list is out of date vs mteb — missing %s, extra %s; "
+            "update it (the cache identifier will change accordingly).",
+            benchmark_name,
+            sorted(current - pinned) or "none",
+            sorted(pinned - current) or "none",
+        )
+
+
 def redirect_to_mirror(task) -> bool:
     """Point an MTEB task at a local dataset mirror when one is available.
 

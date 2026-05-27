@@ -4,15 +4,19 @@ The smallest English MTEB benchmark — 4 tasks. Useful as a fast eval
 target before committing to the full ``MTEB(eng, v2)`` cache.
 """
 
-import mteb
-
 from datamaestro.definitions import Dataset, dataset, datatags, datatasks
 
 from datamaestro_text.data.text import MTEBBenchmarkCache
-from datamaestro_text.download.mteb import MTEBBenchmarkDownloader
+from datamaestro_text.download.mteb import MTEBBenchmarkDownloader, warn_if_outdated
 
 
-_TASK_NAMES = [t.metadata.name for t in mteb.get_benchmark("BuiltBench(eng)").tasks]
+# Hard-coded task list (BuiltBench(eng), 4 tasks — none superseded).
+_TASK_NAMES = [
+    "BuiltBenchClusteringP2P",
+    "BuiltBenchClusteringS2S",
+    "BuiltBenchRetrieval",
+    "BuiltBenchReranking",
+]
 
 
 @datatasks("evaluation", "sentence embeddings", "retrieval")
@@ -27,4 +31,5 @@ class Cache(Dataset):
     DATA = MTEBBenchmarkDownloader.apply("data", task_names=_TASK_NAMES)
 
     def config(self) -> MTEBBenchmarkCache:
+        warn_if_outdated(_TASK_NAMES, "BuiltBench(eng)")
         return MTEBBenchmarkCache.C(path=self.DATA.path, task_names=_TASK_NAMES)
