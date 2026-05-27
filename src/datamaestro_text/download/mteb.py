@@ -57,12 +57,68 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable, TypeVar
 
 from datamaestro.download import FolderResource
 
 logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
+
+
+def _with_retries(
+    operation: Callable[[], _T],
+    *,
+    what: str,
+    retries: int = 6,
+    base_delay: float = 30.0,
+    max_delay: float = 600.0,
+    sleep: Callable[[float], None] = time.sleep,
+) -> _T:
+    """Run ``operation`` retrying transient HF Hub errors (HTTP 429 / 5xx).
+
+    The HF Hub rate-limits resolve requests (e.g. 5000 / 5 min), which a
+    file-heavy dataset snapshot can trip; we wait (honouring ``Retry-After``
+    when present, else exponential backoff) and retry, since a resumed snapshot
+    skips already-downloaded files. Non-transient errors, and a transient error
+    after the last attempt, are re-raised — the caller must *not* swallow them
+    (an incomplete prepare has to fail loudly, not silently). Authenticating
+    (``HF_TOKEN`` / ``huggingface-cli login``) raises the rate limit and is
+    recommended for the prepare.
+    """
+    from huggingface_hub.errors import HfHubHTTPError
+
+    delay = base_delay
+    for attempt in range(1, retries + 1):
+        try:
+            return operation()
+        except HfHubHTTPError as e:
+            response = getattr(e, "response", None)
+            status = getattr(response, "status_code", None)
+            transient = status == 429 or (status is not None and 500 <= status < 600)
+            if not transient or attempt == retries:
+                raise
+            retry_after = None
+            if response is not None:
+                header = response.headers.get("Retry-After")
+                if header and header.isdigit():
+                    retry_after = float(header)
+            wait = retry_after if retry_after is not None else delay
+            logger.warning(
+                "HTTP %s for %s (attempt %d/%d) — waiting %.0fs then retrying "
+                "(consider HF_TOKEN for higher rate limits)",
+                status,
+                what,
+                attempt,
+                retries,
+                wait,
+            )
+            sleep(wait)
+            delay = min(delay * 2, max_delay)
+    raise AssertionError("unreachable")  # pragma: no cover
+
 
 RESOLUTION_FILENAME = "resolution.json"
 """Name of the per-benchmark file recording each task's resolved dataset
@@ -105,9 +161,10 @@ def redirect_to_mirror(task) -> bool:
             )
             continue
         if mirror is not None:
+            # Rewrite only the path; keep ``revision`` — datasets ignores it for
+            # a local-directory load, and mteb still reports it (TaskResult
+            # requires a string ``dataset_revision``).
             ds["path"] = str(mirror)
-            if "revision" in ds:
-                ds["revision"] = None
             logger.info(
                 "[mteb] %r resolved via local mirror (%s): %s",
                 repo_id,
@@ -125,9 +182,10 @@ def apply_resolution(task, resolution: dict, base=None) -> None:
     ``resolution`` maps task name → its dataset directory. Entries are absolute
     (a mirror directory) or relative to the resource folder (a snapshot
     downloaded there) — relative ones are resolved against ``base`` (the
-    ``MTEBBenchmarkCache.path``). We rewrite the task's dataset path to that
-    local directory (and null the now-meaningless revision) so mteb reads it
-    from disk, offline. Needs no network, no cache lookup, no ``hf_resolver``.
+    ``MTEBBenchmarkCache.path``). We rewrite only the task's dataset path to that
+    local directory so mteb reads it from disk, offline; ``revision`` is kept
+    (datasets ignores it for a local-directory load, and mteb still reports it).
+    Needs no network, no cache lookup, no ``hf_resolver``.
     """
     entry = resolution.get(task.metadata.name)
     if not entry:
@@ -138,8 +196,6 @@ def apply_resolution(task, resolution: dict, base=None) -> None:
     ds = getattr(task.metadata, "dataset", None)
     if isinstance(ds, dict):
         ds["path"] = str(path)
-        if "revision" in ds:
-            ds["revision"] = None
 
 
 class MTEBBenchmarkDownloader(FolderResource):
@@ -187,6 +243,11 @@ class MTEBBenchmarkDownloader(FolderResource):
             raise
         try:
             from huggingface_hub import snapshot_download
+            from huggingface_hub.utils import (
+                are_progress_bars_disabled,
+                disable_progress_bars,
+                enable_progress_bars,
+            )
         except ModuleNotFoundError:
             logger.error("the huggingface_hub library is not installed")
             raise
@@ -204,38 +265,50 @@ class MTEBBenchmarkDownloader(FolderResource):
             len(self.task_names),
             destination,
         )
-        for name in self.task_names:
-            try:
-                task = mteb.get_task(name)
-            except Exception:  # noqa: BLE001
-                logger.exception("Cannot resolve mteb task %r; skipping", name)
-                continue
-            if redirect_to_mirror(task):
-                resolution[name] = task.metadata.dataset["path"]  # absolute
-                continue
-            ds = task.metadata.dataset
-            repo_id = ds.get("path") if isinstance(ds, dict) else None
-            revision = ds.get("revision") if isinstance(ds, dict) else None
-            if not repo_id:
-                logger.warning("task %s has no dataset path; skipping", name)
-                continue
-            target = destination / repo_id
-            logger.info("Downloading %s (%s) into %s", name, repo_id, target)
-            try:
-                snapshot_download(
-                    repo_id=repo_id,
-                    repo_type="dataset",
+        # Per-task logging is enough; suppress huggingface_hub's per-file
+        # progress bars (a file-heavy dataset prints thousands of them).
+        progress_was_disabled = are_progress_bars_disabled()
+        disable_progress_bars()
+        try:
+            # Fail loudly on any unresolved dataset: a silently-incomplete
+            # resolution.json would only blow up later on the offline node.
+            for name in self.task_names:
+                try:
+                    task = mteb.get_task(name)
+                except Exception as e:  # noqa: BLE001
+                    raise RuntimeError(f"Cannot resolve MTEB task {name!r}") from e
+                if redirect_to_mirror(task):
+                    resolution[name] = task.metadata.dataset["path"]  # absolute
+                    continue
+                ds = task.metadata.dataset
+                repo_id = ds.get("path") if isinstance(ds, dict) else None
+                revision = ds.get("revision") if isinstance(ds, dict) else None
+                if not repo_id:
+                    raise RuntimeError(f"MTEB task {name!r} has no dataset path")
+                target = destination / repo_id
+                logger.info("Downloading %s (%s) into %s", name, repo_id, target)
+                _with_retries(
+                    lambda repo_id=repo_id,
                     revision=revision,
-                    local_dir=str(target),
+                    target=target: snapshot_download(
+                        repo_id=repo_id,
+                        repo_type="dataset",
+                        revision=revision,
+                        local_dir=str(target),
+                    ),
+                    what=f"snapshot of {repo_id}",
                 )
                 resolution[name] = repo_id  # relative to the resource folder
-            except Exception:  # noqa: BLE001
-                logger.exception("Failed to fetch %s; continuing", name)
 
-        (destination / RESOLUTION_FILENAME).write_text(json.dumps(resolution, indent=2))
-        logger.info(
-            "Wrote %s for %d/%d tasks",
-            destination / RESOLUTION_FILENAME,
-            len(resolution),
-            len(self.task_names),
-        )
+            (destination / RESOLUTION_FILENAME).write_text(
+                json.dumps(resolution, indent=2)
+            )
+            logger.info(
+                "Wrote %s for %d/%d tasks",
+                destination / RESOLUTION_FILENAME,
+                len(resolution),
+                len(self.task_names),
+            )
+        finally:
+            if not progress_was_disabled:
+                enable_progress_bars()

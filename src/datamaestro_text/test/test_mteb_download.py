@@ -9,7 +9,13 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from datamaestro_text.download.mteb import apply_resolution, redirect_to_mirror
+import pytest
+
+from datamaestro_text.download.mteb import (
+    _with_retries,
+    apply_resolution,
+    redirect_to_mirror,
+)
 
 
 def _task(repo_id: str, revision: str | None = "abc123", name: str = "Task"):
@@ -27,10 +33,10 @@ def test_redirects_to_mirror_when_present(tmp_path: Path, monkeypatch):
     task = _task("mteb/arguana")
     assert redirect_to_mirror(task) is True
 
-    # Path rewritten to the mirror directory; revision nulled (meaningless for
-    # a local path) but kept, since mteb reads dataset["revision"].
+    # Only the path is rewritten to the mirror directory; the revision is kept
+    # (datasets ignores it for a local load, and mteb still reports it).
     assert task.metadata.dataset["path"] == str(mirror_root / "mteb" / "arguana")
-    assert task.metadata.dataset["revision"] is None
+    assert task.metadata.dataset["revision"] == "abc123"
 
 
 def test_no_redirect_when_absent(tmp_path: Path, monkeypatch):
@@ -54,10 +60,11 @@ def test_no_redirect_when_env_unset(monkeypatch):
 
 def test_apply_resolution_absolute_mirror_path_used_as_is():
     # An absolute entry (a mirror directory) is used verbatim; base ignored.
+    # Revision is preserved (mteb's TaskResult requires a string revision).
     task = _task("mteb/arguana", name="ArguAna")
     apply_resolution(task, {"ArguAna": "/mirror/mteb/arguana"}, base="/resource")
     assert task.metadata.dataset["path"] == "/mirror/mteb/arguana"
-    assert task.metadata.dataset["revision"] is None
+    assert task.metadata.dataset["revision"] == "abc123"
 
 
 def test_apply_resolution_relative_path_joined_to_base():
@@ -65,7 +72,7 @@ def test_apply_resolution_relative_path_joined_to_base():
     task = _task("mteb/arguana", name="ArguAna")
     apply_resolution(task, {"ArguAna": "mteb/arguana"}, base="/resource/cache/data")
     assert task.metadata.dataset["path"] == "/resource/cache/data/mteb/arguana"
-    assert task.metadata.dataset["revision"] is None
+    assert task.metadata.dataset["revision"] == "abc123"
 
 
 def test_apply_resolution_missing_entry_left_untouched():
@@ -73,3 +80,42 @@ def test_apply_resolution_missing_entry_left_untouched():
     apply_resolution(task, {}, base="/resource")  # task absent from resolution
     assert task.metadata.dataset["path"] == "mteb/arguana"
     assert task.metadata.dataset["revision"] == "abc123"
+
+
+def _http_error(status: int):
+    from huggingface_hub.errors import HfHubHTTPError
+
+    response = SimpleNamespace(status_code=status, headers={}, request=None)
+    return HfHubHTTPError("boom", response=response)
+
+
+def test_with_retries_succeeds_after_transient_429():
+    calls = {"n": 0}
+    waited: list[float] = []
+
+    def op():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise _http_error(429)
+        return "ok"
+
+    out = _with_retries(op, what="x", base_delay=1.0, sleep=waited.append)
+    assert out == "ok"
+    assert calls["n"] == 3
+    assert waited == [1.0, 2.0]  # exponential backoff between the 3 attempts
+
+
+def test_with_retries_reraises_non_transient():
+    def op():
+        raise _http_error(404)
+
+    with pytest.raises(Exception):
+        _with_retries(op, what="x", sleep=lambda _s: None)
+
+
+def test_with_retries_gives_up_after_last_attempt():
+    def op():
+        raise _http_error(429)
+
+    with pytest.raises(Exception):
+        _with_retries(op, what="x", retries=2, base_delay=0.0, sleep=lambda _s: None)
