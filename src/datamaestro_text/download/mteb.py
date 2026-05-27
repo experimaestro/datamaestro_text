@@ -33,8 +33,8 @@ Where ``resolution.json`` lives / how it reaches the node:
 
   ``_download`` writes it (and the snapshots) into the resource folder — the
   dataset's ``path`` (e.g. ``<datamaestro-data>/text/org/mteb/<bench>/cache/data``).
-  It reaches the node through the ``benchmark_cache: Param[MTEBBenchmarkCache]``
-  dependency, **not** via env vars: ``MTEBBenchmarkCache.path`` is that absolute
+  It reaches the node through the ``benchmark_cache: Param[MTEBBenchmark]``
+  dependency, **not** via env vars: ``MTEBBenchmark.path`` is that absolute
   shared-filesystem path (recorded in the task's ``params.json``), and relative
   entries in ``resolution.json`` are resolved against it. experimaestro's
   dependency ordering guarantees the prepare ran before the task executes.
@@ -263,7 +263,7 @@ def apply_resolution(task, resolution: dict, base=None) -> None:
     ``resolution`` maps task name → its dataset directory. Entries are absolute
     (a mirror directory) or relative to the resource folder (a snapshot
     downloaded there) — relative ones are resolved against ``base`` (the
-    ``MTEBBenchmarkCache.path``). We rewrite only the task's dataset path to that
+    ``MTEBBenchmark.path``). We rewrite only the task's dataset path to that
     local directory so mteb reads it from disk, offline; ``revision`` is kept
     (datasets ignores it for a local-directory load, and mteb still reports it).
     Needs no network, no cache lookup, no ``hf_resolver``.
@@ -302,8 +302,8 @@ class MTEBBenchmarkDownloader(FolderResource):
         @dataset(...)
         class Cache(Dataset):
             DATA = MTEBBenchmarkDownloader.apply("data", task_names=_TASKS)
-            def config(self) -> MTEBBenchmarkCache:
-                return MTEBBenchmarkCache.C(path=self.DATA.path, task_names=_TASKS)
+            def config(self) -> MTEBBenchmark:
+                return MTEBBenchmark.C(path=self.DATA.path, task_names=_TASKS)
     """
 
     def __init__(

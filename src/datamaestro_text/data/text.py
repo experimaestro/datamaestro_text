@@ -24,17 +24,18 @@ class TextFile(File):
     pass
 
 
-class MTEBBenchmarkCache(Folder):
-    """An HF datasets cache pre-populated for a chosen list of MTEB tasks.
+class MTEBBenchmark(Folder):
+    """A chosen list of MTEB tasks plus a folder of their pre-fetched data.
 
-    Consumers point ``HF_DATASETS_CACHE`` (or :func:`datasets.load_dataset`'s
-    ``cache_dir``) at :attr:`path` and iterate the tasks named in
-    :attr:`task_names` via :func:`mteb.get_task` — every dataset
-    resolves locally without network access.
+    Names the tasks to evaluate (:attr:`task_names`, run via
+    :func:`mteb.get_task`) and points at the resource folder where the
+    companion :class:`~datamaestro_text.download.mteb.MTEBBenchmarkDownloader`
+    resolved/snapshotted their datasets (:attr:`path`), so the evaluation runs
+    locally without network access.
 
     Attributes:
         task_names: List of mteb task names (e.g.
-            ``["STS12", "STS13", ...]``) covered by this cache.
+            ``["STS12", "STS13", ...]``) covered by this benchmark.
     """
 
     task_names: Param[list[str]]

@@ -41,7 +41,7 @@ A streaming corpus stored as parquet shards (used by FineWeb / FineWeb-Edu).
 Benchmark Caches
 ----------------
 
-.. autoxpmconfig:: datamaestro_text.data.text.MTEBBenchmarkCache
+.. autoxpmconfig:: datamaestro_text.data.text.MTEBBenchmark
 
 A handle for a chosen list of MTEB tasks whose datasets have been resolved so
 that the evaluation can run **offline** on an air-gapped compute node. The
