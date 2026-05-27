@@ -119,3 +119,20 @@ def test_with_retries_gives_up_after_last_attempt():
 
     with pytest.raises(Exception):
         _with_retries(op, what="x", retries=2, base_delay=0.0, sleep=lambda _s: None)
+
+
+def test_with_retries_retries_local_entry_not_found():
+    # snapshot_download collapses a per-file 429 into LocalEntryNotFoundError;
+    # it must be treated as transient.
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    calls = {"n": 0}
+
+    def op():
+        calls["n"] += 1
+        if calls["n"] < 2:
+            raise LocalEntryNotFoundError("rate limited HEAD")
+        return "ok"
+
+    assert _with_retries(op, what="x", base_delay=0.0, sleep=lambda _s: None) == "ok"
+    assert calls["n"] == 2

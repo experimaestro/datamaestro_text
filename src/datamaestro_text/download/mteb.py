@@ -68,49 +68,76 @@ logger = logging.getLogger(__name__)
 _T = TypeVar("_T")
 
 
+def _transient_retry_after(exc: BaseException) -> float | None:
+    """If ``exc`` is a transient HF Hub / network error, return the seconds to
+    wait (``Retry-After`` header when present, else ``0.0``); otherwise ``None``.
+
+    The HF Hub rate-limits resolve requests (e.g. 5000 / 5 min), which a
+    file-heavy dataset snapshot trips. ``snapshot_download`` may surface that
+    either as :class:`HfHubHTTPError` (429/5xx) directly, or — once a per-file
+    HEAD is rate-limited and the file isn't cached — as
+    :class:`LocalEntryNotFoundError`; both are treated as transient, as are raw
+    connection/timeout errors.
+    """
+    from huggingface_hub.errors import HfHubHTTPError, LocalEntryNotFoundError
+
+    if isinstance(exc, LocalEntryNotFoundError):
+        return 0.0
+    if isinstance(exc, HfHubHTTPError):
+        response = getattr(exc, "response", None)
+        status = getattr(response, "status_code", None)
+        if status == 429 or (status is not None and 500 <= status < 600):
+            header = (
+                response.headers.get("Retry-After") if response is not None else None
+            )
+            return float(header) if header and header.isdigit() else 0.0
+        return None
+    try:
+        import requests
+
+        if isinstance(
+            exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)
+        ):
+            return 0.0
+    except ModuleNotFoundError:  # pragma: no cover
+        pass
+    return None
+
+
 def _with_retries(
     operation: Callable[[], _T],
     *,
     what: str,
-    retries: int = 6,
+    retries: int = 10,
     base_delay: float = 30.0,
     max_delay: float = 600.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> _T:
-    """Run ``operation`` retrying transient HF Hub errors (HTTP 429 / 5xx).
+    """Run ``operation``, retrying transient HF Hub / network errors.
 
-    The HF Hub rate-limits resolve requests (e.g. 5000 / 5 min), which a
-    file-heavy dataset snapshot can trip; we wait (honouring ``Retry-After``
-    when present, else exponential backoff) and retry, since a resumed snapshot
-    skips already-downloaded files. Non-transient errors, and a transient error
+    Waits (``Retry-After`` when present, else exponential backoff capped at
+    ``max_delay``) and retries up to ``retries`` times — a resumed snapshot
+    skips already-downloaded files, and the rate-limit window resets while we
+    wait, so progress accumulates. Non-transient errors, and a transient error
     after the last attempt, are re-raised — the caller must *not* swallow them
-    (an incomplete prepare has to fail loudly, not silently). Authenticating
-    (``HF_TOKEN`` / ``huggingface-cli login``) raises the rate limit and is
-    recommended for the prepare.
+    (an incomplete prepare has to fail, not silently produce a broken cache).
+    Authenticating (``HF_TOKEN`` / ``huggingface-cli login``) raises the rate
+    limit and is the real fix for file-heavy datasets.
     """
-    from huggingface_hub.errors import HfHubHTTPError
-
     delay = base_delay
     for attempt in range(1, retries + 1):
         try:
             return operation()
-        except HfHubHTTPError as e:
-            response = getattr(e, "response", None)
-            status = getattr(response, "status_code", None)
-            transient = status == 429 or (status is not None and 500 <= status < 600)
-            if not transient or attempt == retries:
+        except Exception as e:  # noqa: BLE001
+            retry_after = _transient_retry_after(e)
+            if retry_after is None or attempt == retries:
                 raise
-            retry_after = None
-            if response is not None:
-                header = response.headers.get("Retry-After")
-                if header and header.isdigit():
-                    retry_after = float(header)
-            wait = retry_after if retry_after is not None else delay
+            wait = retry_after if retry_after > 0 else delay
             logger.warning(
-                "HTTP %s for %s (attempt %d/%d) — waiting %.0fs then retrying "
-                "(consider HF_TOKEN for higher rate limits)",
-                status,
+                "transient error for %s (%s) — attempt %d/%d, waiting %.0fs "
+                "then retrying (consider HF_TOKEN for higher rate limits)",
                 what,
+                type(e).__name__,
                 attempt,
                 retries,
                 wait,
@@ -234,6 +261,15 @@ class MTEBBenchmarkDownloader(FolderResource):
     ):
         super().__init__(varname=varname, transient=transient)
         self.task_names = list(task_names)
+
+    @property
+    def can_recover(self) -> bool:
+        # Keep the partial download on failure (datamaestro leaves transient_path
+        # in place as PARTIAL) so a re-run resumes — snapshot_download skips
+        # already-downloaded files. Essential for rate-limited, file-heavy
+        # datasets that may need several passes to complete, and so one failed
+        # dataset doesn't discard the snapshots already fetched for the others.
+        return True
 
     def _download(self, destination: Path) -> None:
         try:
