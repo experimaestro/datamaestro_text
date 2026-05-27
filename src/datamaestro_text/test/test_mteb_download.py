@@ -27,10 +27,10 @@ def test_redirects_to_mirror_when_present(tmp_path: Path, monkeypatch):
     task = _task("mteb/arguana")
     assert redirect_to_mirror(task) is True
 
-    # Path rewritten to the mirror directory; revision dropped (meaningless
-    # for a local path).
+    # Path rewritten to the mirror directory; revision nulled (meaningless for
+    # a local path) but kept, since mteb reads dataset["revision"].
     assert task.metadata.dataset["path"] == str(mirror_root / "mteb" / "arguana")
-    assert "revision" not in task.metadata.dataset
+    assert task.metadata.dataset["revision"] is None
 
 
 def test_no_redirect_when_absent(tmp_path: Path, monkeypatch):

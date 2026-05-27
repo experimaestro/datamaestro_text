@@ -62,12 +62,25 @@ def redirect_to_mirror(task) -> bool:
             continue
         if mirror is not None:
             ds["path"] = str(mirror)
-            # A revision is meaningless once we load from a local directory.
-            ds.pop("revision", None)
+            # A revision is meaningless once we load from a local directory —
+            # but mteb reads ``dataset["revision"]`` unconditionally, so keep
+            # the key and null it rather than deleting it.
+            if "revision" in ds:
+                ds["revision"] = None
             logger.info(
-                "[mteb] dataset %r served from local mirror: %s", repo_id, mirror
+                "[mteb] dataset %r resolved via local mirror (%s): %s",
+                repo_id,
+                type(resolver).__name__,
+                mirror,
             )
             return True
+    logger.info(
+        "[mteb] dataset %r: no hf_resolver mirror "
+        "(DATAMAESTRO_HF_DATASETS_CACHE=%r) — falling back to HF datasets "
+        "cache / Hub by repo id",
+        repo_id,
+        os.environ.get("DATAMAESTRO_HF_DATASETS_CACHE"),
+    )
     return False
 
 
