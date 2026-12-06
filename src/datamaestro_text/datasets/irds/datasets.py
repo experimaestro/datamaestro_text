@@ -114,7 +114,7 @@ class AdhocRunDataset(Dataset):
     configtype = AdhocRun
 
     def _prepare(self, download=False) -> AdhocRun:
-        return AdhocRun(id=self.fullid)
+        return AdhocRun.C(id=self.fullid)
 
 
 class Collection(Dataset):

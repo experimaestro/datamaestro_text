@@ -697,7 +697,11 @@ class Adhoc(ir.Adhoc, IRDSId):
 
 
 class AdhocRun(ir.AdhocRun, IRDSId):
-    pass
+    def get_dict(self) -> ir.AdhocRunDict:
+        run: ir.AdhocRunDict = {}
+        for entry in self.dataset.scoreddocs_iter():
+            run.setdefault(entry.query_id, {})[entry.doc_id] = entry.score
+        return run
 
 
 class TrainingTriplets(ir.TrainingTriplets, IRDSId):
