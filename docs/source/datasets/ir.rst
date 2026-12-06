@@ -1,6 +1,12 @@
 Information Retrieval Datasets
 ==============================
 
+.. warning::
+
+   The IR datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
+
 This section lists native IR dataset definitions. For access to hundreds
 more IR datasets, see :doc:`irds` (ir-datasets integration).
 

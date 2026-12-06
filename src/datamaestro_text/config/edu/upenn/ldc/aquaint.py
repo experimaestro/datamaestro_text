@@ -4,6 +4,7 @@ from datamaestro.context import DatafolderPath
 from datamaestro.definitions import Dataset, dataset
 from datamaestro.download.links import links, linkfolder
 from datamaestro_text.data.ir.trec import TipsterCollection
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 URL = "https://catalog.ldc.upenn.edu/LDC2002T31"
@@ -53,3 +54,6 @@ class Aquaint(Dataset):
 
     def config(self) -> TipsterCollection:
         return TipsterCollection.C(path=self.DOCUMENTS.path)
+
+
+deprecate_ir_datasets(__name__)

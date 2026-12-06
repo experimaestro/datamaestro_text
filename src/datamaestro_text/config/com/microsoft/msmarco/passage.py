@@ -23,6 +23,7 @@ from datamaestro_text.data.ir.csv import (
 from datamaestro_text.data.ir.trec import TrecAdhocAssessments
 from datamaestro.utils import HashCheck
 from hashlib import md5
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 # User agreement
@@ -460,3 +461,6 @@ class Trec2020TestRun(Dataset):
 
     def config(self) -> AdhocRunWithText:
         return AdhocRunWithText.C(path=self.RUN.path / "top1000.eval.tsv")
+
+
+deprecate_ir_datasets(__name__)

@@ -1,6 +1,12 @@
 Conversational IR Datasets
 ==========================
 
+.. warning::
+
+   The conversational IR datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
+
 This section lists datasets for conversational information retrieval
 and contextual query understanding tasks.
 

@@ -4,9 +4,9 @@ Datamaestro Text
 **datamaestro-text** is a `datamaestro <https://github.com/bpiwowar/datamaestro>`_ plugin that provides
 access to text-related datasets for research in:
 
-* **Information Retrieval (IR)** - Document collections, topics, relevance judgments, training triplets
+* **Information Retrieval (IR)** - Document collections, topics, relevance judgments, training triplets (**deprecated**, moved to `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`__)
 * **Natural Language Processing (NLP)** - Text corpora, tagging datasets
-* **Conversational IR** - Query rewriting, conversational search datasets
+* **Conversational IR** - Query rewriting, conversational search datasets (**deprecated**, moved to `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`__)
 * **Word Embeddings** - Pre-trained word vectors (GloVe, etc.)
 * **Recommendation** - Rating datasets (MovieLens, IMDB)
 

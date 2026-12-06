@@ -4,6 +4,7 @@ from datamaestro.utils import HashCheck
 
 from datamaestro.data.ml import Supervised
 from datamaestro_text.data.conversation.canard import CanardDataset
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 @datatags("conversation", "context", "query")
@@ -44,3 +45,6 @@ class Main(Dataset):
             validation=CanardDataset.C(path=self.DEV.path),
             test=CanardDataset.C(path=self.TEST.path),
         )
+
+
+deprecate_ir_datasets(__name__)

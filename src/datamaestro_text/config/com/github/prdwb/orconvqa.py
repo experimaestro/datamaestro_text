@@ -14,6 +14,7 @@ from datamaestro.data.ml import Supervised
 
 from datamaestro_text.data.ir.stores import OrConvQADocumentStore
 from datamaestro_text.datasets.irds.helpers import lz4docstore_downloader
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 @datatags("conversation", "context", "query")
@@ -91,3 +92,6 @@ class Passages(Dataset):
 
     def config(self) -> OrConvQADocumentStore:
         return OrConvQADocumentStore.C(path=self.ALL_BLOCKS.path, count=11_377_951)
+
+
+deprecate_ir_datasets(__name__)

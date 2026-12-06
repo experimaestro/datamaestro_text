@@ -20,6 +20,7 @@ from datamaestro_text.data.ir import Adhoc
 
 from . import tipster
 from datamaestro_text.config.edu.upenn.ldc.aquaint import Aquaint
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 # --- TREC 1 (1992)
@@ -524,3 +525,6 @@ class Robust2005(Dataset):
             topics=self.TOPICS.prepare(),
             assessments=self.ASSESSMENTS.prepare(),
         )
+
+
+deprecate_ir_datasets(__name__)
