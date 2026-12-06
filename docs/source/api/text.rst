@@ -20,6 +20,31 @@ A folder containing text files. Access the path via the ``path`` attribute.
 A single file containing text content. Access the path via the ``path`` attribute.
 
 
+Streaming Corpora
+-----------------
+
+For large corpora (e.g. for language model pre-training), read as a stream of
+text records with ``iter_text()``:
+
+.. autoxpmconfig:: datamaestro_text.data.text.StreamingTextDataset
+
+A corpus stored as ``.jsonl.tar.gz`` shards (one JSON object with a ``"text"``
+field per line).
+
+.. autoxpmconfig:: datamaestro_text.data.text.ParquetStreamingTextDataset
+
+A corpus stored as parquet shards (e.g. FineWeb-Edu). Reading it requires
+``pyarrow``.
+
+
+Benchmark Caches
+----------------
+
+.. autoxpmconfig:: datamaestro_text.data.text.MTEBBenchmarkCache
+
+A Hugging Face ``datasets`` cache, populated for a list of MTEB tasks.
+
+
 Training Datasets
 -----------------
 
