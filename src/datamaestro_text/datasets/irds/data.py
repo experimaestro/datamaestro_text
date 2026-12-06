@@ -7,7 +7,7 @@ from typing import Dict, Iterator, List, NamedTuple, Tuple, Type
 import ir_datasets
 import ir_datasets.datasets as _irds
 from datamaestro.record import RecordType, record_type
-from experimaestro import Config, Option, Param
+from experimaestro import Config, Meta, Param
 from ir_datasets.formats import (
     GenericDoc,
     GenericDocPair,
@@ -44,7 +44,7 @@ from datamaestro_text.data.ir.base import (
 
 
 class IRDSId(Config):
-    irds: Option[str]
+    irds: Meta[str]
     """The id to load the dataset from ir_datasets"""
 
     @classmethod
