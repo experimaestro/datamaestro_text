@@ -8,6 +8,7 @@ from datamaestro.utils import HashCheck
 from datamaestro_text.data.ir import Adhoc
 import datamaestro_text.data.ir.cord19 as d_cord19
 from datamaestro_text.data.ir.trec import TrecAdhocAssessments
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 cord19_lua = useragreement(
     """COVID DATASET LICENSE AGREEMENT
@@ -104,3 +105,6 @@ class Cord19Round5(Dataset):
             topics=self.TOPICS.prepare(),
             assessments=self.QRELS.prepare(),
         )
+
+
+deprecate_ir_datasets(__name__)

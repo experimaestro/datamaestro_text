@@ -1,6 +1,12 @@
 Information Retrieval API
 =========================
 
+.. warning::
+
+   The IR datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
+
 This module provides data types for Information Retrieval datasets and experiments.
 
 The core abstractions are:

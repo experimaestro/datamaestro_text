@@ -24,6 +24,7 @@ from datamaestro.definitions import (
     dataset,
 )
 from datamaestro.context import DatafolderPath
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 # Store meta-information
 TIPSTER = dataset(url="https://catalog.ldc.upenn.edu/LDC93T3A")
@@ -288,3 +289,6 @@ class La8990(Dataset):
 
     def config(self) -> TipsterCollection:
         return TipsterCollection.C(path=self.DOCUMENTS.path)
+
+
+deprecate_ir_datasets(__name__)

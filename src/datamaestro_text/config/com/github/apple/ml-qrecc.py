@@ -15,6 +15,7 @@ from datamaestro_text.datasets.irds.data import (
     SimpleJsonDocument,
 )
 from datamaestro_text.datasets.irds.helpers import lz4docstore_builder
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 @datatags("conversation", "context", "query")
@@ -89,3 +90,6 @@ class Content(Dataset):
                     url = re.sub("#.*$", "", entry.answer_url)
                     urls.add(url)
         return urls
+
+
+deprecate_ir_datasets(__name__)

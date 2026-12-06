@@ -4,6 +4,7 @@ from typing import Iterable
 from ir_datasets import registry, corpus_id, load
 
 from datamaestro.definitions import AbstractDataset
+from datamaestro_text.deprecation import DEPRECATED_TAG, preparing_deprecated
 from .data import (
     AdhocAssessments,
     AdhocRun,
@@ -27,6 +28,7 @@ class Dataset(AbstractDataset):
         )
         self.irds_id = irds_id
         self.irds_ds = irds_ds
+        self.tags.add(DEPRECATED_TAG)
 
     @property
     def fullid(self):
@@ -42,13 +44,16 @@ class Dataset(AbstractDataset):
     def download(self, force=False):
         return True
 
-    def prepare(self, download=True):
-        ds: IRDSId = super().prepare(download=download)
-        ds.irds = self.irds_id
-        if download:
-            self.download()
+    def prepare(self, download=True, variant_kwargs=None):
+        with preparing_deprecated(self.id):
+            ds: IRDSId = super().prepare(
+                download=download, variant_kwargs=variant_kwargs
+            )
+            ds.irds = self.irds_id
+            if download:
+                self.download()
 
-        return ds
+            return ds
 
     @property
     def configtype(self):

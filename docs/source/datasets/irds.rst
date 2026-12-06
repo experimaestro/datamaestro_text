@@ -1,6 +1,12 @@
 IR-Datasets Integration
 =======================
 
+.. warning::
+
+   The ``irds`` datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
+
 Datamaestro-text provides an interface to the `ir-datasets <https://ir-datasets.com/>`_
 library, giving access to hundreds of IR benchmarks through a unified API.
 

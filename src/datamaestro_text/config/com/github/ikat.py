@@ -14,6 +14,7 @@ from datamaestro.download.links import linkfolder
 from datamaestro_text.data.ir.stores import IKatClueWeb22DocumentStore
 from datamaestro_text.data.ir.trec import TrecAdhocAssessments
 from datamaestro_text.datasets.irds.helpers import lz4docstore_builder
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 @dataset()
@@ -133,3 +134,6 @@ class Test2023(Dataset):
             assessments=TrecAdhocAssessments.C(path=self.QRELS.path),
             documents=self.DOCUMENTS.prepare(),
         )
+
+
+deprecate_ir_datasets(__name__)

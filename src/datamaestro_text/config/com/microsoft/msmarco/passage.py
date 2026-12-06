@@ -23,6 +23,7 @@ from datamaestro_text.data.ir.csv import (
 from datamaestro_text.data.ir.trec import TrecAdhocAssessments
 from datamaestro.utils import HashCheck
 from hashlib import md5
+from datamaestro_text.deprecation import deprecate_ir_datasets
 
 
 # User agreement
@@ -45,7 +46,7 @@ class CollectionEtc(Dataset):
 
     DATA = TarDownloader(
         "data",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/collectionandqueries.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/collectionandqueries.tar.gz",
         checker=HashCheck("31644046b18952c1386cd4564ba2ae69", md5),
     )
 
@@ -81,7 +82,7 @@ class TrainRun(Dataset):
 
     RUN = TarDownloader(
         "run",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/top1000.train.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/top1000.train.tar.gz",
         checker=HashCheck("d99fdbd5b2ea84af8aa23194a3263052", md5),
     )
 
@@ -94,7 +95,7 @@ class TrainRun(Dataset):
 class TrainQueries(Dataset):
     QUERIES = TarDownloader(
         "queries",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/queries.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/queries.tar.gz",
         files=["queries.train.tsv"],
         checker=HashCheck("c177b2795d5f2dcc524cf00fcd973be1", md5),
     )
@@ -108,7 +109,7 @@ class TrainQueries(Dataset):
 class TrainQrels(Dataset):
     QRELS = FileDownloader(
         "qrels.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/qrels.train.tsv",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/qrels.train.tsv",
         checker=HashCheck("733fb9fe12d93e497f7289409316eccf", md5),
     )
 
@@ -161,7 +162,7 @@ class TrainIdtriples(Dataset):
     TRIPLES = FileDownloader(
         "triples.tsv",
         size=1_841_693_309,
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/qidpidtriples.train.full.2.tsv.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/qidpidtriples.train.full.2.tsv.gz",
         checker=HashCheck("4e58f45f82f3fe99e3239ecffd8ed371", md5),
     )
 
@@ -181,7 +182,7 @@ class TrainTexttriplesSmall(Dataset):
     TRIPLES = FileDownloader(
         "triples.tsv",
         size=7_930_881_353,
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/triples.train.small.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/triples.train.small.tar.gz",
         checker=HashCheck("c13bf99ff23ca691105ad12eab837f84", md5),
     )
 
@@ -217,7 +218,7 @@ class TrainTexttripleFull(Dataset):
 class DevQueries(Dataset):
     QUERIES = TarDownloader(
         "queries",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/queries.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/queries.tar.gz",
         files=["queries.dev.tsv"],
         checker=HashCheck("c177b2795d5f2dcc524cf00fcd973be1", md5),
     )
@@ -231,7 +232,7 @@ class DevQueries(Dataset):
 class DevRun(Dataset):
     RUN = TarDownloader(
         "run",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/top1000.dev.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/top1000.dev.tar.gz",
         checker=HashCheck("8c140662bdf123a98fbfe3bb174c5831", md5),
     )
 
@@ -244,7 +245,7 @@ class DevRun(Dataset):
 class DevQrels(Dataset):
     QRELS = FileDownloader(
         "qrels.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/qrels.dev.tsv",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/qrels.dev.tsv",
         checker=HashCheck("9157ccaeaa8227f91722ba5770787b16", md5),
     )
 
@@ -289,7 +290,7 @@ class DevWithrun(Dataset):
 class EvalWithrun(Dataset):
     RUN = TarDownloader(
         "run",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/top1000.eval.tar.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/top1000.eval.tar.gz",
         checker=HashCheck("73778cd99f6e0632d12d0b5731b20a02", md5),
     )
 
@@ -353,7 +354,7 @@ class EvalQueriesSmall(Dataset):
 class Trec2019TestQueries(Dataset):
     QUERIES = FileDownloader(
         "queries.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/msmarco-test2019-queries.tsv.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/msmarco-test2019-queries.tsv.gz",
         checker=HashCheck("756e60d714cee28d3b552289d6272f1d", md5),
     )
 
@@ -366,7 +367,7 @@ class Trec2019TestQueries(Dataset):
 class Trec2019TestRun(Dataset):
     RUN = FileDownloader(
         "run.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/msmarco-passagetest2019-top1000.tsv.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/msmarco-passagetest2019-top1000.tsv.gz",
         checker=HashCheck("ec9e012746aa9763c7ff10b3336a3ce1", md5),
     )
 
@@ -433,8 +434,8 @@ class Trec2020TestQueries(Dataset):
 
     QUERIES = FileDownloader(
         "queries.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/msmarco-test2020-queries.tsv.gz",
-        checker=HashCheck("00a406fb0d14ed3752d70d1e4eb98600", md5),
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/msmarco-test2020-queries.tsv.gz",
+        checker=HashCheck("52cf21f50b4842233d35933cbc26b179", md5),
     )
 
     def config(self) -> Topics:
@@ -454,9 +455,12 @@ class Trec2020TestRun(Dataset):
 
     RUN = FileDownloader(
         "run.tsv",
-        url="https://msmarco.blob.core.windows.net/msmarcoranking/msmarco-passagetest2020-top1000.tsv.gz",
+        url="https://msmarco.z22.web.core.windows.net/msmarcoranking/msmarco-passagetest2020-top1000.tsv.gz",
         checker=HashCheck("aa6fbc51d66bd1dc745964c0e140a727", md5),
     )
 
     def config(self) -> AdhocRunWithText:
         return AdhocRunWithText.C(path=self.RUN.path / "top1000.eval.tsv")
+
+
+deprecate_ir_datasets(__name__)

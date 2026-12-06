@@ -5,9 +5,9 @@ This section lists the datasets available through the datamaestro-text plugin.
 
 Datasets are organized by domain:
 
-- :doc:`ir` - Information retrieval benchmark collections (MS MARCO, TREC, etc.)
-- :doc:`irds` - Integration with the `ir-datasets <https://ir-datasets.com/>`_ library
-- :doc:`conversation` - Conversational search and query reformulation
+- :doc:`ir` - Information retrieval benchmark collections (MS MARCO, TREC, etc.) (**deprecated**)
+- :doc:`irds` - Integration with the `ir-datasets <https://ir-datasets.com/>`_ library (**deprecated**)
+- :doc:`conversation` - Conversational search and query reformulation (**deprecated**)
 - :doc:`text` - Raw text corpora
 - :doc:`embeddings` - Pre-trained word embeddings
 - :doc:`recommendation` - Rating and recommendation datasets

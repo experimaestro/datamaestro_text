@@ -23,6 +23,12 @@ Dataset IDs follow a hierarchical naming convention based on their source
 Working with IR Datasets
 ------------------------
 
+.. warning::
+
+   The IR datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
+
 Information Retrieval datasets typically contain three components:
 
 1. **Documents** - The collection of documents to search
@@ -61,6 +67,12 @@ Example with MS MARCO:
 
 Using IR-Datasets Integration
 -----------------------------
+
+.. warning::
+
+   The ``irds`` datasets are **deprecated** in datamaestro-text: use
+   `datamaestro-ir <https://github.com/xpmir/datamaestro_ir>`_ instead. They
+   still work, with the same identifiers, but give a warning when prepared.
 
 The plugin provides access to the `ir-datasets <https://ir-datasets.com/>`_ library
 through the ``irds`` namespace. This gives access to hundreds of IR datasets:
