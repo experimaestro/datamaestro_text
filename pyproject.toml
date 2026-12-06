@@ -29,7 +29,7 @@ dependencies = [
     "datamaestro>=1.12.0",
     "ir_datasets>=0.5.8",
     "attrs",
-    "experimaestro",
+    "experimaestro>=2.5.0,<4",
 ]
 
 [project.urls]
@@ -78,7 +78,7 @@ dev = [
 ]
 docs = [
     "datamaestro>=0.8.5",
-    "experimaestro>=2.0.0b29",  # Pre-release needed for EnumType.name() fix
+    "experimaestro>=2.5.0,<4",
     "myst-parser>=0.18.0",
     "sphinx>=6,<8",  # experimaestro.sphinx uses restify removed in Sphinx 8
     "sphinx-codeautolink>=0.15.0",

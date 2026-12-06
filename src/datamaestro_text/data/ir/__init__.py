@@ -111,7 +111,7 @@ class DocumentStore(Documents):
     - return the number of documents
     """
 
-    file_access: Meta[FileAccess] = FileAccess.MMAP
+    file_access: Meta[FileAccess] = field(default=FileAccess.MMAP, ignore_default=True)
     """How to access the file collection (might not have any impact, depends on
     the docstore)"""
 
@@ -288,13 +288,13 @@ class TrainingTriplets(Base, ABC):
 class TrainingTripletsLines(TrainingTriplets):
     """Training triplets with one line per triple (query texts)"""
 
-    sep: Meta[str] = field(ignore_default="\t")
+    sep: Meta[str] = field(default="\t")
     path: Param[Path]
 
-    doc_ids: Meta[bool] = field(ignore_default=False)
+    doc_ids: Meta[bool] = field(default=False)
     """True if we have documents IDs"""
 
-    topic_ids: Meta[bool] = field(ignore_default=False)
+    topic_ids: Meta[bool] = field(default=False)
     """True if we have query IDs"""
 
     def iter(self) -> Iterator[Triplets]:

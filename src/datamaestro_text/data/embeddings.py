@@ -1,4 +1,4 @@
-from experimaestro import Meta
+from experimaestro import field, Meta
 from datamaestro.data import Base, File
 from datamaestro.definitions import datatags
 import numpy as np
@@ -21,7 +21,7 @@ class WordEmbeddings(Base):
 class WordEmbeddingsText(WordEmbeddings, File):
     """Word embeddings as a text word / values"""
 
-    encoding: Meta[str] = "utf-8"
+    encoding: Meta[str] = field(default="utf-8", ignore_default=True)
 
     def load(self):
         words = []

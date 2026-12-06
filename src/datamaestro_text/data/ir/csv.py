@@ -1,7 +1,7 @@
 from functools import cached_property
 from pathlib import Path
 
-from experimaestro import Param, Meta
+from experimaestro import field, Param, Meta
 from datamaestro.record import Record, RecordType
 import datamaestro_text.data.ir as ir
 from datamaestro_text.data.ir.base import IDItem, SimpleTextItem
@@ -12,14 +12,14 @@ class AdhocRunWithText(ir.AdhocRun):
     "(qid, doc.id, query, passage)"
 
     path: Meta[Path]
-    separator: Meta[str] = "\t"
+    separator: Meta[str] = field(default="\t", ignore_default=True)
 
 
 class Topics(ir.Topics):
     "Pairs of query id - query using a separator"
 
     path: Meta[Path]
-    separator: Meta[str] = "\t"
+    separator: Meta[str] = field(default="\t", ignore_default=True)
 
     def iter(self):
         return (
@@ -37,6 +37,6 @@ class Documents(ir.Documents):
     "One line per document, format pid<SEP>text"
 
     path: Param[Path]
-    separator: Meta[str] = "\t"
+    separator: Meta[str] = field(default="\t", ignore_default=True)
 
     pass

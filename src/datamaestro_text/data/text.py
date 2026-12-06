@@ -8,8 +8,8 @@ class TrainingText(Supervised):
     """ "A dataset used for training with a train and a test"""
 
     train: Param[Base]
-    test: Param[Optional[Base]] = None
-    validation: Param[Optional[Base]] = None
+    test: Param[Optional[Base]] = field(default=None, ignore_default=True)
+    validation: Param[Optional[Base]] = field(default=None, ignore_default=True)
 
 
 class TextFolder(Folder):

@@ -7,7 +7,7 @@ from typing import Dict, Iterator, List, NamedTuple, Tuple, Type
 import ir_datasets
 import ir_datasets.datasets as _irds
 from datamaestro.record import RecordType, record_type
-from experimaestro import Config, Option, Param
+from experimaestro import Config, Meta, Param
 from ir_datasets.formats import (
     GenericDoc,
     GenericDocPair,
@@ -44,7 +44,7 @@ from datamaestro_text.data.ir.base import (
 
 
 class IRDSId(Config):
-    irds: Option[str]
+    irds: Meta[str]
     """The id to load the dataset from ir_datasets"""
 
     @classmethod
@@ -697,7 +697,11 @@ class Adhoc(ir.Adhoc, IRDSId):
 
 
 class AdhocRun(ir.AdhocRun, IRDSId):
-    pass
+    def get_dict(self) -> ir.AdhocRunDict:
+        run: ir.AdhocRunDict = {}
+        for entry in self.dataset.scoreddocs_iter():
+            run.setdefault(entry.query_id, {})[entry.doc_id] = entry.score
+        return run
 
 
 class TrainingTriplets(ir.TrainingTriplets, IRDSId):
