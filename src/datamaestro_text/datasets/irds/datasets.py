@@ -42,8 +42,8 @@ class Dataset(AbstractDataset):
     def download(self, force=False):
         return True
 
-    def prepare(self, download=True):
-        ds: IRDSId = super().prepare(download=download)
+    def prepare(self, download=True, variant_kwargs=None):
+        ds: IRDSId = super().prepare(download=download, variant_kwargs=variant_kwargs)
         ds.irds = self.irds_id
         if download:
             self.download()
